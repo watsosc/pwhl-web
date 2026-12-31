@@ -26,3 +26,8 @@ node_modules/
 .idea/
 .vscode/
 .DS_Store
+
+# Local SQLite data
+backend/data/
+*.db-wal
+*.db-shm
