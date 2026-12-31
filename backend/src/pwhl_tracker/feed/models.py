@@ -125,6 +125,7 @@ class GoalieGameLine(BaseModel):
     goals_against: int = 0
     saves: int = 0
     toi_seconds: int | None = None
+    decision: str | None = Field(None, description="W, L, OTL or SOL for the goalie of record")
 
 
 class TeamBox(BaseModel):
@@ -228,6 +229,19 @@ class StandingRow(BaseModel):
     points_pct: float | None = None
     streak: str | None = None
     games_remaining: int | None = None
+    # From the special-teams view (merged in when available)
+    ot_wins: int | None = None
+    ot_losses: int | None = None
+    shootout_wins: int | None = None
+    shootout_losses: int | None = None
+    power_play_goals: int | None = None
+    power_play_opportunities: int | None = None
+    power_play_pct: float | None = None
+    power_play_goals_against: int | None = None
+    times_short_handed: int | None = None
+    penalty_kill_pct: float | None = None
+    short_handed_goals_for: int | None = None
+    short_handed_goals_against: int | None = None
 
     @property
     def wins(self) -> int:
@@ -285,3 +299,47 @@ class GoalieSeasonLine(BaseModel):
     gaa: float | None = None
     shutouts: int = 0
     extra: dict[str, Any] = Field(default_factory=dict)
+
+
+class PlayerBio(BaseModel):
+    id: int
+    first_name: str
+    last_name: str
+    jersey: int | None = None
+    position: str | None = None
+    player_type: Literal["skater", "goalie"] = "skater"
+    shoots: str | None = None
+    catches: str | None = None
+    height: str | None = None
+    weight: int | None = None
+    birth_date: date | None = None
+    birthplace: str | None = None
+    nationality: str | None = None
+    headshot_url: str | None = None
+    team_name: str | None = None
+    team_logo_url: str | None = None
+    bio_html: str | None = None
+
+
+class PlayerProfile(BaseModel):
+    """Everything thepwhl.com's player page shows, for one season's game log."""
+
+    bio: PlayerBio
+    season_id: int | None = Field(None, description="Season the game log belongs to")
+    career_regular: list[dict[str, Any]] = Field(default_factory=list)
+    career_regular_total: dict[str, Any] | None = None
+    career_playoffs: list[dict[str, Any]] = Field(default_factory=list)
+    career_playoffs_total: dict[str, Any] | None = None
+    game_log: list[dict[str, Any]] = Field(default_factory=list)
+    game_log_totals: dict[str, Any] | None = None
+    seasons: list[dict[str, Any]] = Field(default_factory=list)
+    draft: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class AwardEntry(BaseModel):
+    award: str
+    season_label: str = Field(description='As published, e.g. "2025-26" or "2024"')
+    result: Literal["winner", "finalist"]
+    name: str
+    team_code: str | None = None
+    player_id: int | None = None

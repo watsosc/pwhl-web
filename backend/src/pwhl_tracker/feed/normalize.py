@@ -4,6 +4,7 @@ Every function takes already-decoded JSON (see ``parse.unwrap_jsonp``) and is pu
 so they can be unit-tested against recorded fixtures.
 """
 
+import re
 from collections import Counter
 from typing import Any
 
@@ -17,6 +18,8 @@ from .models import (
     LiveGameState,
     PenaltySummary,
     PeriodScore,
+    PlayerBio,
+    PlayerProfile,
     PlayerRef,
     PlayEvent,
     Season,
@@ -262,6 +265,13 @@ def _team_box(raw: dict[str, Any]) -> TeamBox:
                 toi_seconds=clock_to_seconds(s.get("toi")),
             )
         )
+    # goalieLog has one entry per stint in net; ``result`` is the decision (W/L/OTL/SOL)
+    # and is only set for the goalie of record.
+    decisions = {
+        _pid(entry): to_str(entry.get("result"))
+        for entry in raw.get("goalieLog") or []
+        if to_str(entry.get("result"))
+    }
     goalies = []
     for line in raw.get("goalies") or []:
         ref = player_ref(line)
@@ -276,6 +286,7 @@ def _team_box(raw: dict[str, Any]) -> TeamBox:
                 goals_against=to_int(s.get("goalsAgainst")) or 0,
                 saves=to_int(s.get("saves")) or 0,
                 toi_seconds=clock_to_seconds(s.get("timeOnIce")),
+                decision=decisions.get(ref.id),
             )
         )
     return TeamBox(
@@ -536,9 +547,18 @@ def play_by_play(
 # ---------------------------------------------------------------------------
 
 
-def standings(payload: Any, team_ids_by_code: dict[str, int] | None = None) -> list[StandingRow]:
-    """Normalize the ``teams`` view. Each section is one group (conference, or the league)."""
+def standings(
+    payload: Any,
+    special_payload: Any = None,
+    team_ids_by_code: dict[str, int] | None = None,
+) -> list[StandingRow]:
+    """Normalize the ``teams`` view. Each section is one group (conference, or the league).
+
+    ``special_payload`` is the same view with ``special=true`` (OT/SO and special teams);
+    its rows are merged in by team code.
+    """
     lookup = team_ids_by_code or {}
+    special = {row.get("team_code"): row for _, _, row, _ in iter_section_rows(special_payload)}
     out = []
     for index, _title, row, prop in iter_section_rows(payload):
         clinch, name = split_clinch_marker(row.get("name") or "")
@@ -564,9 +584,29 @@ def standings(payload: Any, team_ids_by_code: dict[str, int] | None = None) -> l
                 points_pct=to_float(row.get("percentage")),
                 streak=to_str(row.get("streak_wl")),
                 games_remaining=to_int(row.get("games_remaining")),
+                **_special_fields(special.get(code)),
             )
         )
     return out
+
+
+def _special_fields(row: dict[str, Any] | None) -> dict[str, Any]:
+    if not row:
+        return {}
+    return {
+        "ot_wins": to_int(row.get("ot_wins")),
+        "ot_losses": to_int(row.get("ot_losses")),
+        "shootout_wins": to_int(row.get("shootout_wins")),
+        "shootout_losses": to_int(row.get("shootout_losses")),
+        "power_play_goals": to_int(row.get("power_play_goals")),
+        "power_play_opportunities": to_int(row.get("power_plays")),
+        "power_play_pct": to_float(row.get("power_play_pct")),
+        "power_play_goals_against": to_int(row.get("power_play_goals_against")),
+        "times_short_handed": to_int(row.get("times_short_handed")),
+        "penalty_kill_pct": to_float(row.get("penalty_kill_pct")),
+        "short_handed_goals_for": to_int(row.get("short_handed_goals_for")),
+        "short_handed_goals_against": to_int(row.get("short_handed_goals_against")),
+    }
 
 
 _SKATER_FIELDS = {
@@ -578,9 +618,13 @@ _SKATER_FIELDS = {
 }  # fmt: skip
 
 
-def skater_stats(payload: Any) -> list[SkaterSeasonLine]:
+def skater_stats(payload: Any, expanded_payload: Any = None) -> list[SkaterSeasonLine]:
+    """Normalize skater season rows; ``expanded_payload`` (statsType=expanded) adds GWG,
+    first/insurance/OT/empty-net goals and shootout columns, merged by player id."""
+    expanded = {row.get("player_id"): row for _, _, row, _ in iter_section_rows(expanded_payload)}
     out = []
-    for _, _, row, _ in iter_section_rows(payload):
+    for _, _, base_row, _ in iter_section_rows(payload):
+        row = {**expanded.get(base_row.get("player_id"), {}), **base_row}
         out.append(
             SkaterSeasonLine(
                 player_id=to_int(row.get("player_id")),
@@ -607,7 +651,7 @@ def skater_stats(payload: Any) -> list[SkaterSeasonLine]:
                 faceoff_wins=to_int(row.get("faceoff_wins")),
                 faceoff_attempts=to_int(row.get("faceoff_attempts")),
                 toi_per_game=to_str(row.get("ice_time_per_game_avg")),
-                extra={k: v for k, v in row.items() if k not in _SKATER_FIELDS},
+                extra={k: clean_value(v) for k, v in row.items() if k not in _SKATER_FIELDS},
             )
         )
     return out
@@ -644,7 +688,119 @@ def goalie_stats(payload: Any) -> list[GoalieSeasonLine]:
                 save_pct=to_float(row.get("save_percentage")),
                 gaa=to_float(row.get("goals_against_average")),
                 shutouts=to_int(row.get("shutouts")) or 0,
-                extra={k: v for k, v in row.items() if k not in _GOALIE_FIELDS},
+                extra={k: clean_value(v) for k, v in row.items() if k not in _GOALIE_FIELDS},
             )
+        )
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Player profile (statviewfeed view=player)
+# ---------------------------------------------------------------------------
+
+_INT_RE = re.compile(r"^-?\d+$")
+_FLOAT_RE = re.compile(r"^-?\d*\.\d+$")
+
+
+def clean_value(value: Any) -> Any:
+    """Convert numeric-looking strings to numbers; leave everything else alone."""
+    if isinstance(value, str):
+        text = value.strip()
+        if _INT_RE.match(text):
+            return int(text)
+        if _FLOAT_RE.match(text):
+            return float(text)
+        return text
+    return value
+
+
+def _clean_row(row: dict[str, Any]) -> dict[str, Any]:
+    return {k: clean_value(v) for k, v in row.items()}
+
+
+def _career_sections(payload: Any) -> dict[str, tuple[list[dict], dict | None]]:
+    """Split career tables into {"Regular Season": (rows, total), "Playoffs": (rows, total)}."""
+    out: dict[str, tuple[list[dict], dict | None]] = {}
+    for block in payload or []:
+        for section in block.get("sections") or []:
+            rows, total = [], None
+            for item in section.get("data") or []:
+                row = _clean_row(item.get("row") or {})
+                if row.get("season_name") == "Total":
+                    total = row
+                else:
+                    rows.append(row)
+            out[section.get("title") or ""] = (rows, total)
+    return out
+
+
+def player_profile(payload: dict[str, Any]) -> PlayerProfile:
+    info = payload.get("info") or {}
+    recent = info.get("mostRecentTeam") if isinstance(info.get("mostRecentTeam"), dict) else {}
+    nationality = info.get("nationality")
+    position = to_str(info.get("position"))
+    bio = PlayerBio(
+        id=to_int(info.get("playerId")),
+        first_name=info.get("firstName") or "",
+        last_name=info.get("lastName") or "",
+        jersey=to_int(info.get("jerseyNumber")) or to_int(recent.get("jerseyNumber")),
+        position=position,
+        player_type="goalie" if info.get("playerType") == "goalie" or position == "G" else "skater",
+        shoots=to_str(info.get("shoots")),
+        catches=to_str(info.get("catches")),
+        height=to_str(info.get("height")),
+        weight=to_int(info.get("weight")) or None,
+        birth_date=to_date(info.get("birthDate")),
+        birthplace=to_str(info.get("birthPlace")),
+        nationality=to_str(nationality.get("name") if isinstance(nationality, dict) else None),
+        headshot_url=to_str(info.get("profileImage")),
+        team_name=to_str(recent.get("teamName")) or to_str(info.get("teamName")),
+        team_logo_url=to_str(recent.get("teamLogo")) or to_str(info.get("teamImage")),
+        bio_html=to_str(info.get("bio")),
+    )
+
+    career = _career_sections(payload.get("careerStats"))
+    regular, regular_total = career.get("Regular Season", ([], None))
+    playoffs, playoffs_total = career.get("Playoffs", ([], None))
+
+    game_log = []
+    for _, _, row, prop in iter_section_rows(payload.get("gameByGame")):
+        entry = _clean_row(row)
+        entry["game_id"] = to_int((prop.get("game") or {}).get("gameLink"))
+        game_log.append(entry)
+
+    draft = [_clean_row(row) for _, _, row, _ in iter_section_rows(payload.get("draftInfo"))]
+    totals = payload.get("gameByGameTotals")
+
+    return PlayerProfile(
+        bio=bio,
+        season_id=to_int(payload.get("seasonId")),
+        career_regular=regular,
+        career_regular_total=regular_total,
+        career_playoffs=playoffs,
+        career_playoffs_total=playoffs_total,
+        game_log=game_log,
+        game_log_totals=_clean_row(totals) if isinstance(totals, dict) else None,
+        seasons=[s for s in payload.get("seasons") or [] if isinstance(s, dict)],
+        draft=[d for d in draft if any(v not in ("", None) for v in d.values())],
+    )
+
+
+def search_person(payload: Any) -> list[dict[str, Any]]:
+    """Normalize ``searchperson`` results to ``[{player_id, name, team, birth_date}]``."""
+    out = []
+    for _, title, row, prop in iter_section_rows(payload):
+        if title == "num_results":
+            continue
+        link = (prop.get("player") or {}).get("playerLinkSearch")
+        if not link:
+            continue
+        out.append(
+            {
+                "player_id": to_int(link),
+                "name": to_str(row.get("player")),
+                "team": to_str(row.get("currentteam")),
+                "birth_date": to_str(row.get("birthdate")),
+            }
         )
     return out

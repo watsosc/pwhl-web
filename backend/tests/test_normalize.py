@@ -164,3 +164,65 @@ def test_skater_and_goalie_stats(load):
     g = goalies[0]
     assert g.saves + g.goals_against == g.shots_against
     assert g.minutes and g.minutes > 60
+
+
+def test_goalie_decisions(load):
+    box = normalize.box_score(load("sv_gameSummary_400.txt"))
+    decisions = {g.player.last_name: g.decision for t in (box.home, box.away) for g in t.goalies}
+    assert decisions["Maurer"] == "W" and decisions["Shanahan"] == "L"
+    assert decisions["Hensley"] is None  # backup who didn't play
+
+    so = normalize.box_score(load("sv_gameSummary_380.txt"))
+    assert {g.decision for t in (so.home, so.away) for g in t.goalies} >= {"W", "SOL"}
+    ot = normalize.box_score(load("sv_gameSummary_368.txt"))
+    assert "OTL" in {g.decision for t in (ot.home, ot.away) for g in t.goalies}
+
+
+def test_standings_merge_special_teams(load):
+    rows = normalize.standings(load("sv_teams_11.txt"), load("sv_teams_special_11.txt"))
+    assert all(r.power_play_pct is not None and r.penalty_kill_pct is not None for r in rows)
+    for r in rows:
+        assert r.ot_wins + r.shootout_wins == r.non_regulation_wins
+        assert r.ot_losses + r.shootout_losses == r.non_regulation_losses
+
+
+def test_skater_stats_merge_expanded(load):
+    rows = normalize.skater_stats(
+        load("sv_players_skaters_11.txt"), load("sv_players_skaters_expanded_11.txt")
+    )
+    top = rows[0]
+    assert top.game_winning_goals is not None
+    assert {"first_goals", "overtime_goals", "shootout_goals"} <= top.extra.keys()
+    assert isinstance(top.extra["first_goals"], int)
+
+
+def test_player_profile_skater(load):
+    p = normalize.player_profile(load("sv_player_34_8.txt"))
+    assert (p.bio.id, p.bio.first_name, p.bio.player_type) == (34, "Alex", "skater")
+    assert p.season_id == 8
+    assert [r["season_name"] for r in p.career_regular][-1] == "2024 Regular Season"
+    assert p.career_regular_total["points"] == sum(r["points"] for r in p.career_regular)
+    assert len(p.game_log) == 30 and all(g["game_id"] for g in p.game_log)
+    assert p.bio.weight is None  # feed sends "0"
+
+
+def test_player_profile_goalie(load):
+    p = normalize.player_profile(load("sv_player_64_11.txt"))
+    assert p.bio.player_type == "goalie"
+    assert p.career_playoffs and p.career_playoffs_total["games_played"] == sum(
+        r["games_played"] for r in p.career_playoffs
+    )
+    assert {"win", "svpct", "game_id"} <= p.game_log[0].keys()
+
+
+def test_search_person(load):
+    hits = normalize.search_person(load("sv_searchperson_spooner.txt"))
+    assert any(h["player_id"] == 100 and h["name"] == "Natalie Spooner" for h in hits)
+
+
+def test_clean_value():
+    assert normalize.clean_value("12") == 12
+    assert normalize.clean_value("-3") == -3
+    assert normalize.clean_value("0.937") == 0.937
+    assert normalize.clean_value("19:01") == "19:01"
+    assert normalize.clean_value("SEA @ VAN") == "SEA @ VAN"

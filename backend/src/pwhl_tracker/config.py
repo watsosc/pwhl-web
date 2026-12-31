@@ -1,6 +1,7 @@
 """Runtime configuration, read from environment variables prefixed with ``PWHL_``."""
 
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -16,7 +17,27 @@ class Settings(BaseSettings):
     feed_lang: str = "en"
     feed_timeout_seconds: float = 20.0
     feed_max_retries: int = 3
-    feed_user_agent: str = "pwhl-tracker/0.1 (+https://github.com/)"
+    feed_user_agent: str = "pwhl-tracker/0.1 (non-commercial fan site)"
+
+    # Storage
+    database_path: Path = Path("data/pwhl.db")
+
+    # Background sync. When true the API process also runs the sync worker, which is the
+    # simplest setup for a single small machine.
+    run_worker: bool = True
+    # Seasons kept up to date. Empty means "the league's current season".
+    # Older seasons can be loaded on demand with `pwhl-admin load-season <id>`.
+    tracked_season_ids: list[int] = []
+    live_poll_seconds: int = 30
+    idle_poll_seconds: int = 900
+    # How many teams per standings group (conference) currently hold a playoff spot.
+    # The 2026-27 format hasn't been confirmed; adjust when it is.
+    playoff_spots_per_group: int = 4
+    # How long a cached player profile is served before re-fetching from the feed.
+    player_profile_ttl_seconds: int = 6 * 3600
+
+    # API
+    cors_origins: list[str] = ["*"]
 
 
 @lru_cache

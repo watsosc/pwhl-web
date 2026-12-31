@@ -17,11 +17,14 @@ import httpx
 
 from ..config import Settings, get_settings
 from . import normalize
+from .awards import AWARDS_URL, parse_awards_page
 from .models import (
+    AwardEntry,
     BoxScore,
     Game,
     GoalieSeasonLine,
     LiveGameState,
+    PlayerProfile,
     PlayEvent,
     Season,
     SkaterSeasonLine,
@@ -140,21 +143,21 @@ class HockeyTechClient:
     # -- standings & stats -----------------------------------------------------------
 
     async def get_standings(self, season_id: int) -> list[StandingRow]:
-        data = await self.raw_statview(
-            "teams", groupTeamsBy="division", context="overall", season=season_id,
-            division=-1, statsType="standard", sort="points",
-        )  # fmt: skip
-        return normalize.standings(data)
+        common = {"groupTeamsBy": "division", "context": "overall", "season": season_id,
+                  "division": -1, "sort": "points"}  # fmt: skip
+        base = await self.raw_statview("teams", statsType="standard", **common)
+        special = await self.raw_statview("teams", special="true", **common)
+        return normalize.standings(base, special)
 
     async def get_skater_stats(
         self, season_id: int, *, team: str | int = "all", rookies: bool = False, limit: int = 1000
     ) -> list[SkaterSeasonLine]:
-        data = await self.raw_statview(
-            "players", season=season_id, division=-1, team=team, position="skaters",
-            rookies=int(rookies), statsType="standard", rosterstatus="undefined",
-            first=0, limit=limit, sort="points",
-        )  # fmt: skip
-        return normalize.skater_stats(data)
+        common = {"season": season_id, "division": -1, "team": team, "position": "skaters",
+                  "rookies": int(rookies), "rosterstatus": "undefined", "first": 0,
+                  "limit": limit, "sort": "points"}  # fmt: skip
+        standard = await self.raw_statview("players", statsType="standard", **common)
+        expanded = await self.raw_statview("players", statsType="expanded", **common)
+        return normalize.skater_stats(standard, expanded)
 
     async def get_goalie_stats(
         self, season_id: int, *, team: str | int = "all", rookies: bool = False, limit: int = 200
@@ -165,3 +168,26 @@ class HockeyTechClient:
             first=0, limit=limit, sort="gaa", qualified="all",
         )  # fmt: skip
         return normalize.goalie_stats(data)
+
+    # -- players -----------------------------------------------------------------------
+
+    async def get_player_profile(self, player_id: int, season_id: int) -> PlayerProfile:
+        """Bio, career by season and the game log for ``season_id``."""
+        data = await self.raw_statview(
+            "player", player_id=player_id, season_id=season_id, statsType="standard"
+        )
+        if not isinstance(data, dict) or not (data.get("info") or {}).get("playerId"):
+            raise FeedError(f"no player profile for player_id={player_id}")
+        return normalize.player_profile(data)
+
+    async def search_person(self, name: str, limit: int = 10) -> list[dict[str, Any]]:
+        data = await self.raw_statview("searchperson", search_name=name, first=0, limit=limit)
+        return normalize.search_person(data)
+
+    # -- thepwhl.com -------------------------------------------------------------------
+
+    async def get_awards(self) -> list[AwardEntry]:
+        """Award winners/finalists from thepwhl.com (not part of the HockeyTech feed)."""
+        response = await self._http.get(AWARDS_URL, follow_redirects=True)
+        response.raise_for_status()
+        return parse_awards_page(response.text)

@@ -12,6 +12,7 @@ RUN uv sync --frozen --no-dev
 FROM python:3.13-slim
 WORKDIR /app
 COPY --from=build /app /app
-ENV PATH="/app/.venv/bin:$PATH" PORT=8080
+ENV PATH="/app/.venv/bin:$PATH" PORT=8080 PWHL_DATABASE_PATH=/data/pwhl.db
+VOLUME /data
 EXPOSE 8080
 CMD ["sh", "-c", "exec uvicorn pwhl_tracker.api.main:app --host 0.0.0.0 --port ${PORT}"]
