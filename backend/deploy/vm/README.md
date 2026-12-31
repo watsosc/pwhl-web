@@ -78,7 +78,8 @@ pushed commit can't change what runs as root. Re-run the bootstrap to apply them
 
 - The app runs as the unprivileged `pwhl` user in a systemd sandbox
   (`ProtectSystem=strict`, `ProtectHome`, `NoNewPrivileges`, writable only `/var/lib/pwhl`).
-  It can't read the workout app's files in `/opt/workout-app` or `/home`.
+  `/opt` is replaced by an empty tmpfs with only `/opt/pwhl-web` bound in, so the service
+  can't see `/opt/workout-app` (whose `workout.db` is world-readable) or `/home`.
 - GitHub has no credentials for the VM. The VM pulls from a public repo.
 - Recommended for the VM in general: the project's default firewall rules
   `default-allow-ssh` (22) and `default-allow-rdp` (3389) are open to `0.0.0.0/0`. Restrict

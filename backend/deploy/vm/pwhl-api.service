@@ -18,10 +18,15 @@ RestartSec=5
 MemoryHigh=200M
 MemoryMax=256M
 
-# Sandboxing: the app only needs to write its database directory.
+# Sandboxing: the app only needs to write its database directory, and must not see other
+# apps on this VM. ProtectSystem=strict alone leaves /opt readable (e.g. the world-readable
+# /opt/workout-app/backend/workout.db), so /opt is replaced with an empty tmpfs that only
+# has this app's checkout bound into it.
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
+TemporaryFileSystem=/opt:ro
+BindReadOnlyPaths=/opt/pwhl-web
 ReadWritePaths=/var/lib/pwhl
 PrivateTmp=yes
 PrivateDevices=yes

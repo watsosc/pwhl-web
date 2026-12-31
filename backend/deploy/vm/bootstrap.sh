@@ -172,7 +172,7 @@ install_services() {
 	log "waiting for the API on 127.0.0.1:${PORT}"
 	local i
 	for ((i = 1; i <= 45; i++)); do
-		if curl -fsS --max-time 3 "http://127.0.0.1:${PORT}/healthz"; then
+		if curl -fs --max-time 3 "http://127.0.0.1:${PORT}/healthz" 2>/dev/null; then
 			echo
 			return 0
 		fi
