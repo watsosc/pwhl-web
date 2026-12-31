@@ -16,6 +16,9 @@ PORT="${PORT:-8081}"
 SERVICE="${SERVICE:-pwhl-api}"
 DATA_DIR="${DATA_DIR:-/var/lib/pwhl}"
 LOCK_FILE="/run/pwhl-update.lock"
+# Remembers a commit that failed its health check so we don't retry (and briefly take the
+# site down) every 5 minutes; the next new commit on the branch clears it.
+FAILED_FILE="${DATA_DIR}/.failed-deploy"
 
 log() { echo "[pwhl-update] $*"; }
 
@@ -62,15 +65,21 @@ main() {
 	if [[ "${current}" == "${target}" ]]; then
 		exit 0
 	fi
+	if [[ -f "${FAILED_FILE}" && "$(cat "${FAILED_FILE}")" == "${target}" ]]; then
+		exit 0 # already failed once; wait for a fix to be pushed
+	fi
 
 	log "deploying ${target:0:12} (was ${current:0:12})"
 	install_commit "${target}"
 	if healthy; then
+		rm -f "${FAILED_FILE}"
 		log "deployed ${target:0:12}"
 		return 0
 	fi
+	echo "${target}" >"${FAILED_FILE}"
 
-	log "ERROR: ${target:0:12} failed its health check; rolling back to ${current:0:12}"
+	log "ERROR: ${target:0:12} failed its health check; rolling back to ${current:0:12}" \
+		"(it won't be retried; push a fix to deploy again)"
 	journalctl -u "${SERVICE}" -n 50 --no-pager || true
 	install_commit "${current}"
 	if healthy; then
