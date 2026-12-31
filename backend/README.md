@@ -44,6 +44,12 @@ uv run pwhl-admin worker                     # worker without the API
 uv run pwhl-feed boxscore 400                # inspect normalized feed data
 ```
 
+## Deployment
+
+Merges to `main` deploy automatically: CI runs lint, tests and a Docker build, then moves the
+`deploy` branch to the commit. The VM picks up the change within 5 minutes and rolls back if
+the new version fails its health check. See [deploy/vm/README.md](deploy/vm/README.md).
+
 ## Configuration (`PWHL_*` env vars, see `config.py`)
 
 | Variable | Default | |
