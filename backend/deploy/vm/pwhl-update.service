@@ -1,0 +1,10 @@
+[Unit]
+Description=Deploy new PWHL tracker commits from the deploy branch
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Installed by bootstrap.sh (not run from the checkout), so a pushed commit can't change
+# what runs as root. It drops to the pwhl user for git/uv and only restarts the service.
+ExecStart=/usr/local/sbin/pwhl-update

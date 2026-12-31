@@ -31,3 +31,21 @@ jobs:
         run: uv run pytest -q
       - name: Build image
         run: docker build -t pwhl-backend .
+
+  # After tests pass on main, move the `deploy` branch to this commit. The VM's
+  # pwhl-update.timer follows that branch (pull-based: GitHub never gets VM access).
+  promote:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: promote-deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Fast-forward deploy branch
+        run: git push --force origin "${GITHUB_SHA}:refs/heads/deploy"

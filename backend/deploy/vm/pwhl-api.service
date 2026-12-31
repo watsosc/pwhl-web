@@ -1,0 +1,36 @@
+[Unit]
+Description=PWHL tracker API + sync worker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pwhl
+Group=pwhl
+WorkingDirectory=/opt/pwhl-web/backend
+EnvironmentFile=/etc/pwhl/pwhl.env
+ExecStart=/opt/pwhl-web/backend/.venv/bin/uvicorn pwhl_tracker.api.main:app --host 127.0.0.1 --port 8081 --no-access-log --proxy-headers
+Restart=on-failure
+RestartSec=5
+
+# Shares an e2-micro with workout-tracker: cap memory so neither app can starve the other.
+# Normal usage is ~75 MB; MemoryHigh throttles (and pushes to swap) before MemoryMax kills.
+MemoryHigh=200M
+MemoryMax=256M
+
+# Sandboxing: the app only needs to write its database directory.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/pwhl
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target
