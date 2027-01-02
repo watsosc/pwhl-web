@@ -6,15 +6,15 @@ is in progress.
 
 ## Pages
 
-| Tab | Route | Notes |
-|---|---|---|
-| News | `/news` | empty state until news sources are added |
-| Scores | `/scores?date=YYYY-MM-DD` | mlb.com-style date strip and score cards (live / final / upcoming) |
-| | `/games/{id}?tab=gameday\|box\|preview` | linescore header; Gameday = rink view + play-by-play; Box Score; Preview |
-| Schedule | `/schedule?team=&home_away=&status=upcoming\|final\|all` | grouped by the viewer's local date |
-| Stats | `/stats/skaters`, `/stats/goalies` | filters, splits, sortable columns and Standard/Expanded views, all kept in the URL |
-| Standings | `/standings?season=` | by conference, clinch markers, playoff line, Standard/Expanded |
-| (player) | `/players/{id}?tab=summary\|stats\|awards` | linked from stats, box scores and plays |
+| Tab       | Route                                                    | Notes                                                                              |
+| --------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| News      | `/news`                                                  | empty state until news sources are added                                           |
+| Scores    | `/scores?date=YYYY-MM-DD`                                | mlb.com-style date strip and score cards (live / final / upcoming)                 |
+|           | `/games/{id}?tab=gameday\|box\|preview`                  | linescore header; Gameday = rink view + play-by-play; Box Score; Preview           |
+| Schedule  | `/schedule?team=&home_away=&status=upcoming\|final\|all` | grouped by the viewer's local date                                                 |
+| Stats     | `/stats/skaters`, `/stats/goalies`                       | filters, splits, sortable columns and Standard/Expanded views, all kept in the URL |
+| Standings | `/standings?season=`                                     | by conference, clinch markers, playoff line, Standard/Expanded                     |
+| (player)  | `/players/{id}?tab=summary\|stats\|awards`               | linked from stats, box scores and plays                                            |
 
 `/` redirects to `/scores`. All dates and times use the viewer's time zone. The browser's
 IANA zone is sent to the API as `?tz=`.
