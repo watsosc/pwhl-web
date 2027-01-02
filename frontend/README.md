@@ -33,9 +33,11 @@ npm test             # vitest unit tests
 npm run build        # static SPA in build/ (200.html fallback, precompressed)
 ```
 
-To develop against the deployed backend instead, open an SSH tunnel
-(`gcloud compute ssh workout-tracker ... -- -L 8081:127.0.0.1:8081`) and run
-`PWHL_API_URL=http://127.0.0.1:8081 npm run dev`.
+To develop against the real backend on the VM instead (no local backend needed):
+
+```sh
+npm run dev:remote   # opens an SSH tunnel to the VM, then runs the dev server against it
+```
 
 ## Conventions
 
