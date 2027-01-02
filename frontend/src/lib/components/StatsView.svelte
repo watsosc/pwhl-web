@@ -33,7 +33,15 @@
 	} = $props();
 
 	const base = $derived(`/stats/${kind}`);
-	const seasons = $derived((meta?.seasons ?? []).filter((s) => s.kind !== 'preseason' && s.loaded));
+	// Loaded seasons, plus the selected one even if it hasn't been loaded.
+	const seasons = $derived(
+		(meta?.seasons ?? []).filter(
+			(s) => (s.kind !== 'preseason' && s.loaded) || s.id === result.season_id
+		)
+	);
+	const selectedLoaded = $derived(
+		meta?.seasons.find((s) => s.id === result.season_id)?.loaded ?? true
+	);
 	const teams = $derived(meta?.teams ?? []);
 	const sort = $derived(filters.sort || DEFAULT_SORT[kind]);
 	const order = $derived(filters.order || defaultOrder(sort));
@@ -238,7 +246,11 @@
 			</button>
 		</nav>
 	{:else}
-		<Message>No players match these filters.</Message>
+		<Message>
+			{selectedLoaded
+				? 'No players match these filters.'
+				: "This season's data hasn't been loaded yet."}
+		</Message>
 	{/if}
 </div>
 

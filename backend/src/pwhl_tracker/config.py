@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     live_poll_seconds: int = 30
     idle_poll_seconds: int = 900
     # How many teams per standings group (conference) currently hold a playoff spot.
-    # The 2026-27 format hasn't been confirmed; adjust when it is.
+    # Top 4 in each conference (2026-27, confirmed) and top 4 overall in earlier seasons.
     playoff_spots_per_group: int = 4
     # How long a cached player profile is served before re-fetching from the feed.
     player_profile_ttl_seconds: int = 6 * 3600

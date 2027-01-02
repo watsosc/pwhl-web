@@ -59,7 +59,7 @@ the new version fails its health check. See [deploy/vm/README.md](deploy/vm/READ
 | `PWHL_TRACKED_SEASON_IDS` | `[]` (= current season) | e.g. `[11]` |
 | `PWHL_LIVE_POLL_SECONDS` | `30` | while a game is live or starting within 30 min |
 | `PWHL_IDLE_POLL_SECONDS` | `900` | otherwise |
-| `PWHL_PLAYOFF_SPOTS_PER_GROUP` | `4` | **unconfirmed** for 2026-27; drives the playoff line |
+| `PWHL_PLAYOFF_SPOTS_PER_GROUP` | `4` | playoff spots per standings group: top 4 per conference (2026-27, confirmed) |
 | `PWHL_CORS_ORIGINS` | `["*"]` | |
 
 ## API

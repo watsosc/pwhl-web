@@ -10,10 +10,17 @@
 	let { data }: PageProps = $props();
 
 	let view = $state('standard');
-	const seasons = $derived(
-		(data.meta?.seasons ?? []).filter((s) => s.kind !== 'preseason' && s.loaded)
-	);
 	const seasonId = $derived(data.standings.season_id);
+	// Loaded seasons, plus the selected one even if it hasn't been loaded (so the picker
+	// never shows blank).
+	const seasons = $derived(
+		(data.meta?.seasons ?? []).filter(
+			(s) => (s.kind !== 'preseason' && s.loaded) || s.id === seasonId
+		)
+	);
+	const selectedLoaded = $derived(
+		data.meta?.seasons.find((s) => s.id === seasonId)?.loaded ?? true
+	);
 	const groups = $derived(data.standings.groups);
 	const spots = $derived(data.standings.playoff_spots_per_group);
 
@@ -107,10 +114,8 @@
 
 	{#if groups.length}
 		<p class="note">
-			Teams above the line currently hold a playoff spot (top {spots} per conference).
-			<span class="muted">
-				The 2026-27 playoff format hasn't been confirmed; this line is provisional.
-			</span>
+			Teams above the line hold a playoff spot: the top {spots}
+			{groups.length > 1 ? 'in each conference' : 'in the league'} qualify.
 		</p>
 		{#each groups as group (group.name)}
 			<section class="card group">
@@ -158,7 +163,11 @@
 			win, 1 for an OT/shootout loss
 		</p>
 	{:else}
-		<Message>No standings for this season yet.</Message>
+		<Message>
+			{selectedLoaded
+				? 'No standings for this season yet.'
+				: "This season's data hasn't been loaded yet."}
+		</Message>
 	{/if}
 </div>
 
