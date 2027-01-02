@@ -62,6 +62,8 @@ def test_boxscore_plays_and_live(client):
     plays = client.get("/api/games/400/plays", params={"after_seq": 179}).json()["events"]
     assert [e["seq"] for e in plays] == [180, 181, 182]
     assert all(e["players"] for e in plays if e["player_id"])
+    goals = [e for e in client.get("/api/games/400/plays").json()["events"] if e["type"] == "goal"]
+    assert all(len(g["players"]["assists"]) == len(g["details"]["assist_ids"]) for g in goals)
 
     live = client.get("/api/games/400/live").json()
     assert live["strength"] == "5v5" and live["last_seq"] == 182

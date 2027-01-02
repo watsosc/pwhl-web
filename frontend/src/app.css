@@ -1,0 +1,226 @@
+/* Global styles modelled on mlb.com: navy top bar, light grey page, white cards, blue
+   links/headings, compact uppercase table headers. */
+@import '@fontsource-variable/inter';
+
+:root {
+	--navy: #041e42;
+	--navy-2: #0a2a57;
+	--accent: #057aff; /* active nav underline */
+	--blue: #0048c7; /* headings, links */
+	--red: #bc0022;
+	--text: #222222;
+	--text-2: #666666;
+	--text-3: #aaaaaa;
+	--line: #e3e3e3;
+	--line-2: #eeeeee;
+	--page: #f8f8f8;
+	--card: #ffffff;
+	--sorted: #f3f3f3;
+	--pos: #008210;
+	--neg: #b30f0f;
+	--footer: #333333;
+	--live: #bc0022;
+
+	--radius: 4px;
+	--shadow: 0 1px 3px rgb(0 0 0 / 0.08), 0 1px 2px rgb(0 0 0 / 0.04);
+	--max: 1440px;
+	--gutter: 16px;
+
+	--font:
+		'Inter Variable', 'Helvetica Neue', Helvetica, Arial, system-ui, -apple-system, sans-serif;
+	font-family: var(--font);
+	color: var(--text);
+	background: var(--page);
+	font-size: 15px;
+	line-height: 1.4;
+	-webkit-font-smoothing: antialiased;
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	min-height: 100vh;
+	display: flex;
+	flex-direction: column;
+}
+body > div > main {
+	flex: 1;
+}
+
+a {
+	color: var(--blue);
+	text-decoration: none;
+}
+a:hover {
+	text-decoration: underline;
+}
+
+h1,
+h2,
+h3 {
+	margin: 0;
+	font-weight: 800;
+	letter-spacing: -0.01em;
+}
+
+button,
+select,
+input {
+	font: inherit;
+	color: inherit;
+}
+
+img {
+	display: block;
+}
+
+.wrap {
+	max-width: var(--max);
+	margin: 0 auto;
+	padding: 0 var(--gutter);
+}
+
+.page-title {
+	font-size: 34px;
+	color: var(--blue);
+	padding: 24px 0 8px;
+}
+
+.card {
+	background: var(--card);
+	border-radius: var(--radius);
+	box-shadow: var(--shadow);
+}
+
+.muted {
+	color: var(--text-2);
+}
+
+.num {
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+
+.pos {
+	color: var(--pos);
+}
+.neg {
+	color: var(--neg);
+}
+
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+}
+
+/* Native selects styled like mlb.com's filter dropdowns. */
+.select {
+	appearance: none;
+	background: var(--card)
+		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23222' stroke-width='1.5' fill='none'/%3E%3C/svg%3E")
+		no-repeat right 12px center;
+	border: 1px solid #cccccc;
+	border-radius: var(--radius);
+	padding: 8px 32px 8px 12px;
+	font-weight: 700;
+	font-size: 14px;
+	min-height: 38px;
+	cursor: pointer;
+}
+.select:focus-visible,
+.btn:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 1px;
+}
+
+.btn {
+	border: 1px solid var(--blue);
+	color: var(--blue);
+	background: var(--card);
+	border-radius: var(--radius);
+	padding: 8px 14px;
+	font-weight: 700;
+	font-size: 14px;
+	cursor: pointer;
+}
+.btn:hover {
+	background: #f0f5ff;
+}
+
+/* Generic data table (standings, stats, box scores). */
+.table-scroll {
+	overflow-x: auto;
+	-webkit-overflow-scrolling: touch;
+}
+table.data {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 14px;
+	font-variant-numeric: tabular-nums;
+}
+table.data th {
+	font-size: 11px;
+	font-weight: 700;
+	text-transform: uppercase;
+	color: var(--text-2);
+	text-align: right;
+	padding: 10px 8px;
+	border-bottom: 1px solid var(--line);
+	white-space: nowrap;
+}
+table.data td {
+	padding: 10px 8px;
+	border-bottom: 1px solid var(--line-2);
+	text-align: right;
+	white-space: nowrap;
+}
+table.data th.left,
+table.data td.left {
+	text-align: left;
+}
+table.data tr:last-child td {
+	border-bottom: none;
+}
+table.data tbody tr:hover td {
+	background: #fafafa;
+}
+table.data .sorted {
+	background: var(--sorted);
+}
+table.data tr.total td {
+	font-weight: 700;
+	border-top: 1px solid var(--line);
+}
+
+.live-dot {
+	display: inline-block;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--live);
+	margin-right: 6px;
+	animation: pulse 1.6s ease-in-out infinite;
+}
+@keyframes pulse {
+	50% {
+		opacity: 0.3;
+	}
+}
+
+@media (max-width: 720px) {
+	:root {
+		--gutter: 12px;
+	}
+	.page-title {
+		font-size: 26px;
+	}
+}

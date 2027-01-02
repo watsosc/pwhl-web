@@ -291,16 +291,19 @@ def plays(
         (game_id, -1 if after_seq is None else after_seq),
     ).fetchall()
     events = [_event_dict(r) for r in rows]
-    names = player_names(
-        conn,
-        {e[k] for e in events for k in ("player_id", "secondary_player_id", "goalie_id") if e[k]},
-    )
+    ids = {e[k] for e in events for k in ("player_id", "secondary_player_id", "goalie_id") if e[k]}
+    ids |= {a for e in events for a in e["details"].get("assist_ids") or []}
+    names = player_names(conn, ids)
     for e in events:
         e["players"] = {
             k: names.get(e[k])
             for k in ("player_id", "secondary_player_id", "goalie_id")
             if e[k] in names
         }
+        if e["type"] == "goal":
+            e["players"]["assists"] = [
+                names[a] for a in e["details"].get("assist_ids") or [] if a in names
+            ]
     return events
 
 
