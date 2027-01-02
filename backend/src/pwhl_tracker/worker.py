@@ -111,9 +111,9 @@ class Worker:
     async def _live_tick(self) -> None:
         async def tick():
             result = await sync.poll_live(self.conn, self.feed)
-            if result["finalized"] or result["rechecked"]:
+            if result["finalized"] or result["official"] or result["rechecked"]:
                 self._stats_dirty = True
-            if result["live"] or result["finalized"]:
+            if result["finalized"] or result["official"]:
                 log.info("live tick: %s", result)
 
         await self._run_job("live", tick)

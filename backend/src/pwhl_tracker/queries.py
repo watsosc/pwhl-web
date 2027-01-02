@@ -128,6 +128,9 @@ def _game_summary(
         "status": g["status"],
         "status_text": g["status_text"],
         "final_type": _final_type(g),
+        # False during the ~10-30 min "Unofficial Final" after the horn, while stats can
+        # still change; None for games that aren't final.
+        "official": g["status_code"] == 4 if g["status"] == "final" else None,
         "period": g["period"] if started else None,
         "period_label": g["period_label"] if started else None,
         "clock_seconds": g["clock_seconds"] if g["status"] == "live" else None,

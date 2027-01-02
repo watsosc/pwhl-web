@@ -38,6 +38,7 @@ def test_final_score_card(client):
     games = client.get("/api/scores", params={"date": "2026-12-29"}).json()["games"]
     card = next(g for g in games if g["id"] == 400)
     assert card["status"] == "final" and card["final_type"] == "REG"
+    assert card["official"] is True
     assert (card["home"]["team"]["code"], card["home"]["score"]) == ("VGS", 4)
     assert card["home"]["record"]["display"].count("-") == 3
     assert card["shots"] == {"home": 28, "away": 34}
@@ -147,3 +148,16 @@ def test_player_awards(client):
 def test_cache_headers(client):
     assert client.get("/api/standings").headers["cache-control"] == "public, max-age=120"
     assert "max-age=3600" in client.get("/api/games/400/boxscore").headers["cache-control"]
+
+
+def test_unofficial_final_and_intermission_cards(client, seeded_db):
+    seeded_db.execute("UPDATE games SET status_code=3, status_text='Unofficial Final' WHERE id=400")
+    seeded_db.execute(
+        """UPDATE games SET status='live', status_code=2, period=1, clock_seconds=0,
+             intermission=1 WHERE id=399"""
+    )
+    games = {
+        g["id"]: g for g in client.get("/api/scores", params={"date": "2026-12-29"}).json()["games"]
+    }
+    assert games[400]["status"] == "final" and games[400]["official"] is False
+    assert games[399]["intermission"] is True and games[399]["official"] is None

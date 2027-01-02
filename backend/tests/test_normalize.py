@@ -1,5 +1,7 @@
 from collections import Counter
 
+import pytest
+
 from pwhl_tracker.feed import normalize
 from pwhl_tracker.feed.models import GameStatus
 
@@ -14,9 +16,37 @@ def test_period_number():
 
 
 def test_game_status_codes():
+    # As observed on Dec 31 2026: 2 = in progress, 3 = "Unofficial Final", 4 = "Final"
     assert normalize.game_status("1") is GameStatus.SCHEDULED
+    assert normalize.game_status("2") is GameStatus.LIVE
+    assert normalize.game_status("3") is GameStatus.FINAL
     assert normalize.game_status("4") is GameStatus.FINAL
     assert normalize.game_status("99") is GameStatus.UNKNOWN
+
+
+def _scorebar_row(load, **overrides):
+    payload = load("mk_scorebar.json")
+    row = dict(payload["SiteKit"]["Scorebar"][0]) | overrides
+    return {"SiteKit": {"Scorebar": [row]}}
+
+
+@pytest.mark.parametrize(
+    ("code", "text", "clock", "status", "intermission"),
+    [
+        ("2", "14:32 2nd", "14:32", GameStatus.LIVE, False),
+        ("2", "00:00 1st", "00:00", GameStatus.LIVE, True),  # between periods
+        ("3", "Unofficial Final", "00:00", GameStatus.FINAL, False),
+        ("4", "Final", "00:00", GameStatus.FINAL, False),
+    ],
+)
+def test_scorebar_live_states(load, code, text, clock, status, intermission):
+    (state,) = normalize.scorebar(
+        _scorebar_row(load, GameStatus=code, GameStatusStringLong=text, GameClock=clock,
+                      Period="2", Intermission="0")
+    )  # fmt: skip
+    assert state.status is status
+    assert state.intermission is intermission
+    assert state.status_text == text
 
 
 def test_seasons(load):

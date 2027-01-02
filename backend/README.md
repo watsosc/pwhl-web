@@ -124,8 +124,12 @@ Base URL `https://lscluster.hockeytech.com/feed/index.php` with `key` + `client_
 
 Quirks handled:
 
-- Status codes 1 = scheduled and 4 = final are confirmed. 2 and 3 are *assumed* to mean
-  live, and unknown codes are logged by the live job so they can be checked.
+- Status codes (confirmed on live games): 1 = scheduled, 2 = in progress (`"14:32 2nd"`),
+  3 = `"Unofficial Final"` for about 10–30 minutes after the horn, 4 = official `"Final"`.
+  Code 3 counts as final (`official: false` in the API). The box score is re-fetched when
+  it turns 4. Status changes are logged.
+- The feed never sets its intermission flag: between periods a live game sits at `00:00`,
+  so the API reports `intermission: true` when the clock is 0.
 - Periods arrive as `"4"` or `"OT1"` (both are period 4). Shootout events have no period.
 - The scorebar `GameClock` is time *remaining* in the period. Play-by-play times are *elapsed*.
 - The rink grid is about 600×300 with centre ice at (300, 150). Home attacks toward low x

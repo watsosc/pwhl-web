@@ -143,9 +143,12 @@ def save_schedule(conn: sqlite3.Connection, games: Iterable[Game]) -> int:
     return count
 
 
-def save_live_state(conn: sqlite3.Connection, state: LiveGameState) -> str | None:
-    """Apply a scorebar row. Returns the previous status if the game row exists."""
-    row = conn.execute("SELECT status FROM games WHERE id = ?", (state.id,)).fetchone()
+def save_live_state(
+    conn: sqlite3.Connection, state: LiveGameState
+) -> tuple[str, int | None] | None:
+    """Apply a scorebar row. Returns the previous (status, status_code), or None if the game
+    isn't in the schedule yet."""
+    row = conn.execute("SELECT status, status_code FROM games WHERE id = ?", (state.id,)).fetchone()
     if row is None:
         return None
     conn.execute(
@@ -158,7 +161,7 @@ def save_live_state(conn: sqlite3.Connection, state: LiveGameState) -> str | Non
             int(state.intermission), _now(), state.id,
         ),
     )  # fmt: skip
-    return row["status"]
+    return row["status"], row["status_code"]
 
 
 def save_box_score(conn: sqlite3.Connection, box: BoxScore) -> None:

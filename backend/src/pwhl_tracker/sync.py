@@ -12,7 +12,7 @@ from datetime import timedelta
 
 from . import store
 from .db import iso, utcnow
-from .feed import FeedError, HockeyTechClient
+from .feed import FeedError, HockeyTechClient, normalize
 from .feed.models import GameStatus
 
 log = logging.getLogger(__name__)
@@ -172,26 +172,33 @@ async def poll_live(conn: sqlite3.Connection, feed: HockeyTechClient) -> dict:
     """One live tick: update scorebar state, refresh detail for live games, finalize games
     that just ended and re-check recent finals for stat corrections.
 
-    Returns ``{"live": [...], "finalized": [...], "rechecked": [...]}`` game ids.
+    Returns ``{"live": [...], "finalized": [...], "official": [...], "rechecked": [...]}``
+    game ids. "finalized" fires on the first final status (usually the unofficial final);
+    "official" fires when an unofficial final turns official.
     """
-    result = {"live": [], "finalized": [], "rechecked": []}
+    result = {"live": [], "finalized": [], "official": [], "rechecked": []}
     for state in await feed.get_scorebar(days_back=1, days_ahead=1):
-        if state.status not in (GameStatus.SCHEDULED, GameStatus.FINAL):
-            # Codes other than 1/4 haven't been confirmed yet; log them so we can verify.
-            log.info(
-                "scorebar game %s: status_code=%s text=%r period=%s clock=%s intermission=%s",
-                state.id, state.status_code, state.status_text, state.period,
-                state.clock_seconds, state.intermission,
-            )  # fmt: skip
         previous = store.save_live_state(conn, state)
         if previous is None:
             continue  # not in our schedule yet; the next schedule sync will add it
+        prev_status, prev_code = previous
+        if prev_code != state.status_code:
+            log.info(
+                "game %s: status %s -> %s (%r)",
+                state.id, prev_code, state.status_code, state.status_text,
+            )  # fmt: skip
         if state.status is GameStatus.LIVE:
             result["live"].append(state.id)
-        elif state.status is GameStatus.FINAL and previous != GameStatus.FINAL.value:
+        elif state.status is GameStatus.FINAL and prev_status != GameStatus.FINAL.value:
             result["finalized"].append(state.id)
+        elif (
+            state.status_code == normalize.OFFICIAL_FINAL_CODE
+            and prev_code == normalize.UNOFFICIAL_FINAL_CODE
+        ):
+            # The league signed off the stats; fetch the official box score.
+            result["official"].append(state.id)
 
-    for game_id in result["live"] + result["finalized"]:
+    for game_id in result["live"] + result["finalized"] + result["official"]:
         try:
             await sync_game_detail(conn, feed, game_id)
         except FeedError as exc:

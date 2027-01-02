@@ -67,6 +67,38 @@ async def test_poll_live_finalizes_games(seeded_db, fake_feed):
     assert count(db, "SELECT COUNT(*) FROM game_events WHERE game_id = 400") == 183
 
 
+def _set_scorebar_status(fake_feed, game_id, code, text):
+    for row in fake_feed.scorebar_payload["SiteKit"]["Scorebar"]:
+        if row["ID"] == str(game_id):
+            row.update(GameStatus=str(code), GameStatusStringLong=text, GameStatusString=text)
+            return
+    raise AssertionError(f"game {game_id} not in scorebar fixture")
+
+
+async def test_unofficial_final_finalizes_then_official_refetches(seeded_db, fake_feed):
+    """Dec 31 2026: 2 (live) -> 3 'Unofficial Final' (~30 min) -> 4 'Final'."""
+    db = seeded_db
+    db.execute("UPDATE games SET status='live', status_code=2, finalized_at=NULL WHERE id=400")
+    _set_scorebar_status(fake_feed, 400, 3, "Unofficial Final")
+    result = await sync.poll_live(db, fake_feed)
+    assert 400 in result["finalized"]
+    row = db.execute("SELECT status, status_code FROM games WHERE id=400").fetchone()
+    assert (row["status"], row["status_code"]) == ("final", 3)
+
+    # Still unofficial on the next tick: nothing to do.
+    fake_feed.calls.clear()
+    result = await sync.poll_live(db, fake_feed)
+    assert 400 not in result["finalized"] + result["official"]
+    assert ("box_score", 400) not in fake_feed.calls
+
+    # Signed off: fetch the official box score once.
+    _set_scorebar_status(fake_feed, 400, 4, "Final")
+    result = await sync.poll_live(db, fake_feed)
+    assert result["official"] == [400]
+    assert ("box_score", 400) in fake_feed.calls
+    assert db.execute("SELECT status_code FROM games WHERE id=400").fetchone()[0] == 4
+
+
 async def test_poll_live_rechecks_recent_finals(seeded_db, fake_feed):
     db = seeded_db
     two_hours_ago = iso(utcnow() - timedelta(hours=2))

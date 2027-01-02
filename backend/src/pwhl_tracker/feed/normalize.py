@@ -45,14 +45,17 @@ from .parse import (
 # Shared helpers
 # ---------------------------------------------------------------------------
 
-# Observed: 1 = scheduled, 4 = final. 2/3 are assumed to be in-progress states and
-# still need confirming against a live game.
+# Observed on live games (Dec 31 2026):
+#   1 = scheduled, 2 = in progress ("14:32 2nd"), 3 = "Unofficial Final" (game over, stats
+#   not yet signed off; lasts ~10-30 min), 4 = "Final" (official).
 _STATUS_BY_CODE = {
     1: GameStatus.SCHEDULED,
     2: GameStatus.LIVE,
-    3: GameStatus.LIVE,
+    3: GameStatus.FINAL,
     4: GameStatus.FINAL,
 }
+UNOFFICIAL_FINAL_CODE = 3
+OFFICIAL_FINAL_CODE = 4
 
 
 def game_status(code: Any) -> GameStatus:
@@ -214,6 +217,12 @@ def scorebar(payload: dict[str, Any]) -> list[LiveGameState]:
         status = game_status(row.get("GameStatus"))
         # The feed reports period 1 / 00:00 for games that haven't started; drop that noise.
         started = status is not GameStatus.SCHEDULED
+        clock = clock_to_seconds(row.get("GameClock")) if started else None
+        # The feed never sets its Intermission flag; between periods a live game just sits
+        # at 00:00 on the clock.
+        intermission = to_bool(row.get("Intermission")) or (
+            status is GameStatus.LIVE and clock == 0
+        )
         out.append(
             LiveGameState(
                 id=to_int(row["ID"]),
@@ -228,8 +237,8 @@ def scorebar(payload: dict[str, Any]) -> list[LiveGameState]:
                 status_text=to_str(row.get("GameStatusStringLong") or row.get("GameStatusString")),
                 period=period_number(row.get("Period")) if started else None,
                 period_label=to_str(row.get("PeriodNameLong")) if started else None,
-                clock_seconds=clock_to_seconds(row.get("GameClock")) if started else None,
-                intermission=to_bool(row.get("Intermission")),
+                clock_seconds=clock,
+                intermission=intermission,
             )
         )
     return out
